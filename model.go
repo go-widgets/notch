@@ -254,6 +254,8 @@ func (m *Model) Start() error {
 
 // Close removes everything this application showed and stops. Safe to call
 // twice, and without Start. A Model is single use: it cannot be started again.
+// Events and status changes of the stopped link are dropped; the done callbacks
+// of requests already sent still run, with whatever answer they got.
 func (m *Model) Close() {
 	m.mu.Lock()
 	l := m.lk

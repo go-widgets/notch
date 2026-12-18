@@ -137,6 +137,31 @@ func TestUnavailableWhenNoDaemonThenAttachesWhenItStarts(t *testing.T) {
 	waitFor(t, m, "kept ear", func() bool { return f.earCount() == 1 })
 }
 
+// The kept ear is the first thing sent on attaching; a daemon that has already
+// forgotten the session answers NotFound to it, which ends that attempt before
+// the loop is entered, and the model registers again.
+func TestSessionLostOnTheFirstFlushReconnects(t *testing.T) {
+	f := newFake(t)
+	f.stop()
+	m := testModel(t, f.path)
+	if err := m.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, m, "unavailable", func() bool { return m.Status.Get() == Unavailable })
+	if err := m.SetEar(Left, Ear{Text: "kept"}); err != nil {
+		t.Fatal(err)
+	}
+	f.with(func() { f.earErr = connect.NewError(connect.CodeNotFound, errors.New("no such session")) })
+	f.start(t)
+	waitFor(t, m, "registered twice", func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return len(f.registered) >= 2
+	})
+	f.with(func() { f.earErr = nil })
+	waitFor(t, m, "kept ear", func() bool { return f.earCount() >= 1 })
+}
+
 func TestNoSocketAtAll(t *testing.T) {
 	m := testModel(t, filepath.Join(t.TempDir(), "absent"))
 	if err := m.Start(); err != nil {
