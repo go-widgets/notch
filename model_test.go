@@ -162,6 +162,29 @@ func TestSessionLostOnTheFirstFlushReconnects(t *testing.T) {
 	waitFor(t, m, "kept ear", func() bool { return f.earCount() >= 1 })
 }
 
+// A request cut short by Close is not a refusal: flush reports the session over
+// and keeps nothing.
+func TestFlushOfAStoppedLinkReportsTheSessionOver(t *testing.T) {
+	f := newFake(t)
+	c, err := client.Dial(f.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := c.Register(t.Context(), "t", client.Icon{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := newLink(Config{}.withDefaults(), func(func()) {})
+	l.want[Left], l.dirty[Left] = Ear{Text: "x"}, true
+	l.cancel()
+	if l.flush(s) {
+		t.Error("flush on a stopped link reported a live session")
+	}
+	if l.dirty[Left] {
+		t.Error("the ear was kept for a resend")
+	}
+}
+
 func TestNoSocketAtAll(t *testing.T) {
 	m := testModel(t, filepath.Join(t.TempDir(), "absent"))
 	if err := m.Start(); err != nil {

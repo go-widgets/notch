@@ -209,9 +209,9 @@ func (l *link) flush(s *client.Session) bool {
 		if err == nil {
 			continue
 		}
-		// A cancelled context (Close) lands here too: the error is kept and
-		// reported, both dropped for a stopped link, and serve's next select
-		// ends the session.
+		if l.ctx.Err() != nil {
+			return false
+		}
 		if c := connect.CodeOf(err); c == connect.CodeNotFound || c == connect.CodeUnavailable {
 			return false
 		}
