@@ -81,9 +81,7 @@ func (l *link) run(c *client.Client) {
 		s, err := l.connect(c)
 		if err != nil {
 			l.status(Unavailable, err.Error())
-			if !l.sleep(backoff) {
-				return
-			}
+			l.sleep(backoff) // returns at once on a stopped link; the loop ends
 			backoff = min(backoff*2, l.cfg.RetryMax)
 			continue
 		}
@@ -124,14 +122,13 @@ func (l *link) status(s Status, reason string) {
 	l.post(func() { l.onStatus(s, reason) })
 }
 
-func (l *link) sleep(d time.Duration) bool {
+// sleep waits d, or until the link is stopped.
+func (l *link) sleep(d time.Duration) {
 	t := time.NewTimer(d)
 	defer t.Stop()
 	select {
 	case <-t.C:
-		return true
 	case <-l.ctx.Done():
-		return false
 	}
 }
 
