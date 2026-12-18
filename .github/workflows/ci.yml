@@ -1,0 +1,71 @@
+name: ci
+on: { push: { branches: [main] }, pull_request: {} }
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # go.mod pins the toolchain notchd needs; do not pin a version here.
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - name: nothing big is tracked
+        shell: bash
+        run: |
+          big=$(git ls-files -z | xargs -0 -I{} find {} -type f -size +1024k -print)
+          if [ -n "$big" ]; then
+            echo "::error::a file over a megabyte is tracked: $big"; exit 1
+          fi
+      - run: go vet ./...
+      - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: test + 100% coverage gate on the portable code
+        # Selected by shape, as in go-widgets/tray: every file that is not a
+        # platform file is held at 100%.
+        run: |
+          go list ./... | grep -v /examples/ |
+            xargs go test -covermode=atomic -coverprofile=cov.out
+          go tool cover -func=cov.out \
+            | grep -vE '_(darwin|linux|android|windows|js|other)\.go:' \
+            | grep -v '^total:' > portable.txt || true
+          cat portable.txt
+          if [ ! -s portable.txt ]; then
+            echo "::error::no portable files were measured; the filter is wrong"; exit 1
+          fi
+          if grep -v '100\.0%' portable.txt; then
+            echo "::error::the portable code is below 100% (lines above)"; exit 1
+          fi
+      - run: go test -race -count=1 ./...
+      - name: fuzz the validators briefly
+        run: go test -run xxx -fuzz FuzzIconValidate -fuzztime 20s .
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  # notchd is not installed on the runner: the live test says so and skips.
+  # The lane proves the darwin build and the default (platform) path run.
+  darwin:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - run: go test -count=1 ./...
+      - run: go test -tags live -run Live -v ./...
+
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { goos: darwin, goarch: arm64 }
+          - { goos: darwin, goarch: amd64 }
+          - { goos: windows, goarch: amd64 }
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: linux, goarch: riscv64 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - name: build
+        env: { GOOS: "${{ matrix.goos }}", GOARCH: "${{ matrix.goarch }}", CGO_ENABLED: "0" }
+        run: go build ./...
