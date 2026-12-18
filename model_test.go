@@ -432,6 +432,47 @@ func TestOperationsBeforeStartAreUnavailable(t *testing.T) {
 	}
 }
 
+func TestNothingQueuedByAStoppedLinkRuns(t *testing.T) {
+	f := newFake(t)
+	m, err := New(Config{App: "a", Socket: f.path, DialTimeout: time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.with(func() { f.silent = true })
+	if err := m.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, m, "registered", func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return len(f.registered) == 1
+	})
+	m.Close()
+	m.Queue().Drain() // what the closing link left queued
+	if m.Status.Get() != Stopped {
+		t.Errorf("status %v after Close and a drain", m.Status.Get())
+	}
+}
+
+func TestARefusedEarIsResentWithTheNextChange(t *testing.T) {
+	m, f := attach(t)
+	f.with(func() { f.earErr = connect.NewError(connect.CodeResourceExhausted, errors.New("rate limit")) })
+	if err := m.SetEar(Left, Ear{Text: "L"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, m, "refusal", func() bool { return m.LastError.Get() != nil })
+	f.with(func() { f.earErr = nil })
+	if err := m.SetEar(Right, Ear{Text: "R"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, m, "both ears", func() bool { return f.earCount() == 2 })
+}
+
+func TestSubResolutionDurationsAreRefused(t *testing.T) {
+	wantInvalid(t, "duration", Notification{Text: "t", Duration: time.Microsecond}.Validate())
+	wantInvalid(t, "timeout", validateMenuTimeout(time.Millisecond))
+}
+
 func TestCloseWithoutStart(t *testing.T) {
 	m, err := New(Config{App: "a"})
 	if err != nil {

@@ -37,7 +37,16 @@ type link struct {
 
 func newLink(cfg Config, post func(func())) *link {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &link{cfg: cfg, post: post, ctx: ctx, cancel: cancel, done: make(chan struct{}), kick: make(chan struct{}, 1)}
+	// Whatever a stopped link still has queued is dropped when the queue runs
+	// it: after Close the model must not leave Stopped nor call back.
+	gated := func(f func()) {
+		post(func() {
+			if ctx.Err() == nil {
+				f()
+			}
+		})
+	}
+	return &link{cfg: cfg, post: gated, ctx: ctx, cancel: cancel, done: make(chan struct{}), kick: make(chan struct{}, 1)}
 }
 
 // setEar records the wanted state of one ear and wakes the loop. Latest wins:
@@ -212,6 +221,13 @@ func (l *link) flush(s *client.Session) bool {
 		if c := connect.CodeOf(err); c == connect.CodeNotFound || c == connect.CodeUnavailable {
 			return false
 		}
+		// Kept wanted: the next flush (any later SetEar, or a new session) resends
+		// it, unless the application has asked for something else meanwhile.
+		l.mu.Lock()
+		if earEqual(l.want[side], e) {
+			l.dirty[side] = true
+		}
+		l.mu.Unlock()
 		l.post(func() { l.onError(err) })
 	}
 	return true

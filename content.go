@@ -230,8 +230,10 @@ func (n Notification) Validate() error {
 	if err := checkText("subtitle", n.Subtitle, MaxTextRunes, false); err != nil {
 		return err
 	}
-	if n.Duration < 0 || n.Duration > MaxNotification {
-		return invalid("duration outside [0, %v]", MaxNotification)
+	// 0 means the daemon's default; a positive sub-millisecond value would be
+	// silently turned into it, so it is refused instead.
+	if n.Duration < 0 || n.Duration > MaxNotification || (n.Duration > 0 && n.Duration < time.Millisecond) {
+		return invalid("duration outside {0} and [1ms, %v]", MaxNotification)
 	}
 	if n.Progress != nil && !(*n.Progress >= 0 && *n.Progress <= 1) { // also false for NaN
 		return invalid("progress outside [0, 1]")
@@ -242,8 +244,8 @@ func (n Notification) Validate() error {
 func validateApp(app string) error { return checkText("app", app, MaxAppRunes, true) }
 
 func validateMenuTimeout(d time.Duration) error {
-	if d < 0 || d > MaxMenuTimeout {
-		return invalid("menu timeout outside [0, %v]", MaxMenuTimeout)
+	if d < 0 || d > MaxMenuTimeout || (d > 0 && d < time.Second) {
+		return invalid("menu timeout outside {0} and [1s, %v]", MaxMenuTimeout)
 	}
 	return nil
 }

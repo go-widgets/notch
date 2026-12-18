@@ -43,6 +43,10 @@ Never a crash, never a hang:
 - connecting is bounded by `DialTimeout` (default 3 s) and every call by
   `CallTimeout` (5 s), including the attach wait inside notchd's `Register`,
   which has no deadline of its own;
+  (notchd's client cannot cancel an attach that never completes, nor a
+  `Session.Close` in flight: against a daemon that accepts and never answers,
+  one idle stream and goroutine pair stays behind per attempt, until the
+  daemon closes it. Tracked upstream in go-macos/notchd.)
 - the daemon restarts or the connection drops: the model reconnects with backoff
   (500 ms doubling to 10 s) and re-applies the ears;
 - eviction by a higher-priority app is surfaced (`Evicted`, `OnEvicted`); asking
