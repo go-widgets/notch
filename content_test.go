@@ -34,7 +34,19 @@ func TestIconValidate(t *testing.T) {
 			t.Errorf("ok icon %d: %v", i, err)
 		}
 	}
-	big := bytes.Repeat([]byte{0}, MaxIconBytes+1)
+	// A real header, so that only its size can refuse it.
+	big := append(pngOf(t, 8, 8), make([]byte, MaxIconBytes)...)
+	for name, c := range map[string]struct {
+		ic   Icon
+		want string
+	}{
+		"huge png":  {Icon{PNG: big}, "larger than"},
+		"not a png": {Icon{PNG: []byte("GIF89a")}, "png:"},
+	} {
+		if err := c.ic.Validate(); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want a message with %q", name, err, c.want)
+		}
+	}
 	bad := map[string]Icon{
 		"both":        {PNG: pngOf(t, 8, 8), Symbol: "x"},
 		"long symbol": Symbol(strings.Repeat("a", MaxSymbolBytes+1)),

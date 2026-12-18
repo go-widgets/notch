@@ -99,13 +99,10 @@ func (l *link) run(c *client.Client) {
 		l.serve(s)
 		l.setSession(nil)
 		l.closeSession(s)
-		if l.ctx.Err() != nil {
-			return
-		}
+		// A stopped link posts nothing that is run (see newLink), and sleep
+		// returns at once on a stopped one: the loop condition ends the run.
 		l.status(Unavailable, "the connection to notchd was lost")
-		if !l.sleep(backoff) {
-			return
-		}
+		l.sleep(backoff)
 	}
 }
 
@@ -215,9 +212,9 @@ func (l *link) flush(s *client.Session) bool {
 		if err == nil {
 			continue
 		}
-		if l.ctx.Err() != nil {
-			return false
-		}
+		// A cancelled context (Close) lands here too: the error is kept and
+		// reported, both dropped for a stopped link, and serve's next select
+		// ends the session.
 		if c := connect.CodeOf(err); c == connect.CodeNotFound || c == connect.CodeUnavailable {
 			return false
 		}
