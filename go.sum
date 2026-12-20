@@ -1,7 +1,7 @@
 connectrpc.com/connect v1.21.1 h1:h2kacdlzXpZU2OQFSv98xkjYXNUSr/ptxmGVbS/+CRM=
 connectrpc.com/connect v1.21.1/go.mod h1:fhMcVJ5w6r/yTYhnkEbW6+sIF7OZ5Ay7KYgmfebh2ek=
-github.com/go-macos/notchd v0.2.0 h1:wvYB9OgCbnQdjJoPbcApQ2BFp7D68SZx5llS/dtfWyA=
-github.com/go-macos/notchd v0.2.0/go.mod h1:PRjLMOBOuvHOOJ+SPPSCc/ptRLJrt9ZApW5ss/a+n3U=
+github.com/go-macos/notchd v0.5.3 h1:nSvSpwZAA4x8cSzawnJrmHhBMWmJZ3FLVuKtHlSpUzI=
+github.com/go-macos/notchd v0.5.3/go.mod h1:jZ3w9ByrqUKoOVQPD97QWv5+KKSEG4sgG9Qm81dffAQ=
 github.com/go-widgets/mvvm v0.15.0 h1:VvZiLB7gm+5CIEeQH3GNI53ytUndzOznT/fJvaG8hOQ=
 github.com/go-widgets/mvvm v0.15.0/go.mod h1:ZJj5M8zDg/gdzcvdWnJgZj/fcV0qe84fALq+EQVzUOM=
 github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=
