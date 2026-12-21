@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	connectrpc.com/connect v1.21.1
-	github.com/go-macos/notchd v0.2.0
+	github.com/go-macos/notchd v0.5.3
 	github.com/go-widgets/mvvm v0.15.0
 )
 
